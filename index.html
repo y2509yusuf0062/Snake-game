@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ilon o'yini</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #101820;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    .game { text-align: center; }
+    canvas {
+      display: block;
+      width: min(90vw, 500px);
+      height: min(90vw, 500px);
+      background: #1b2a22;
+      border: 3px solid #4caf50;
+    }
+    h1 { margin: 0 0 10px; font-size: 24px; }
+    button {
+      margin-top: 14px;
+      padding: 11px 24px;
+      border: 0;
+      border-radius: 8px;
+      background: #4caf50;
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #66bb6a; }
+    button:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+  <div class="game">
+    <h1>Ilon o'yini</h1>
+    <canvas id="game" width="500" height="500"></canvas>
+    <button id="restart" type="button">Oyinni qaytadan boshlash</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const restartButton = document.getElementById("restart");
+    const size = 20;
+    const cells = canvas.width / size;
+    let snake;
+    let direction;
+    let nextDirection;
+    let food;
+
+    function resetGame() {
+      snake = [
+        { x: 10, y: 10 },
+        { x: 9, y: 10 },
+        { x: 8, y: 10 }
+      ];
+      direction = { x: 1, y: 0 };
+      nextDirection = direction;
+      food = randomFood();
+      draw();
+    }
+
+    function randomFood() {
+      let position;
+      do {
+        position = {
+          x: Math.floor(Math.random() * cells),
+          y: Math.floor(Math.random() * cells)
+        };
+      } while (snake.some(part => part.x === position.x && part.y === position.y));
+      return position;
+    }
+
+    document.addEventListener("keydown", event => {
+      const keys = {
+        ArrowUp: { x: 0, y: -1 },
+        ArrowDown: { x: 0, y: 1 },
+        ArrowLeft: { x: -1, y: 0 },
+        ArrowRight: { x: 1, y: 0 },
+        w: { x: 0, y: -1 },
+        s: { x: 0, y: 1 },
+        a: { x: -1, y: 0 },
+        d: { x: 1, y: 0 }
+      };
+      const newDirection = keys[event.key];
+      if (newDirection) {
+        event.preventDefault();
+        if (newDirection.x + direction.x !== 0 || newDirection.y + direction.y !== 0) {
+          nextDirection = newDirection;
+        }
+      }
+    });
+
+    restartButton.addEventListener("click", resetGame);
+
+    function update() {
+      direction = nextDirection;
+      const head = snake[0];
+      let newHead = {
+        x: (head.x + direction.x + cells) % cells,
+        y: (head.y + direction.y + cells) % cells
+      };
+
+      snake.unshift(newHead);
+      if (newHead.x === food.x && newHead.y === food.y) {
+        food = randomFood();
+      } else {
+        snake.pop();
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = "#1b2a22";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      drawApple(food.x * size, food.y * size);
+
+      snake.slice().reverse().forEach((part, reverseIndex) => {
+        const index = snake.length - 1 - reverseIndex;
+        const cx = part.x * size + size / 2;
+        const cy = part.y * size + size / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, index === 0 ? 9 : 8.5, 0, Math.PI * 2);
+
+        const gradient = ctx.createRadialGradient(
+          cx - 3, cy - 3, 1, cx, cy, 9
+        );
+        if (index === 0) {
+          gradient.addColorStop(0, "#b9f6ca");
+          gradient.addColorStop(1, "#2e7d32");
+        } else {
+          gradient.addColorStop(0, "#81c784");
+          gradient.addColorStop(1, "#388e3c");
+        }
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        ctx.strokeStyle = "#1b5e20";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      drawSnakeFace();
+    }
+
+    function drawSnakeFace() {
+      const head = snake[0];
+      const cx = head.x * size + size / 2;
+      const cy = head.y * size + size / 2;
+      const side = { x: -direction.y, y: direction.x };
+      const eyeX = cx + direction.x * 3;
+      const eyeY = cy + direction.y * 3;
+
+      for (const offset of [-3, 3]) {
+        ctx.beginPath();
+        ctx.arc(
+          eyeX + side.x * offset,
+          eyeY + side.y * offset,
+          1.7,
+          0,
+          Math.PI * 2
+        );
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(
+          eyeX + side.x * offset + direction.x,
+          eyeY + side.y * offset + direction.y,
+          0.8,
+          0,
+          Math.PI * 2
+        );
+        ctx.fillStyle = "#111";
+        ctx.fill();
+      }
+    }
+
+    function drawApple(x, y) {
+      ctx.save();
+      ctx.translate(x + size / 2, y + size / 2);
+
+      ctx.beginPath();
+      ctx.arc(-3.5, 2, 6.5, 0, Math.PI * 2);
+      ctx.arc(3.5, 2, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#e53935";
+      ctx.fill();
+      ctx.strokeStyle = "#8e1b1b";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.quadraticCurveTo(1, -11, 4, -13);
+      ctx.strokeStyle = "#6d4c41";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(7, -9, 5, 2.5, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#66bb6a";
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function loop() {
+      update();
+      draw();
+    }
+
+    resetGame();
+    setInterval(loop, 120);
+  </script>
+</body>
+</html>
